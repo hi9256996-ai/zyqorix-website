@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'notifyOnApkRelease', 'preferredFormat', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'notifyOnApkRelease', 'preferredFormat', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.notifyOnApkRelease is bool
+        && data.preferredFormat is string
+        && data.preferredFormat in ['solo', 'duo', 'squad']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: EmblemDesign
+    function isValidEmblemDesign(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'svgContent', 'layerCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'svgContent', 'layerCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.category is string
+        && data.category in ['squad-crest', 'tournament-banner', 'player-badge', 'custom']
+        && data.svgContent is string
+        && data.svgContent.size() >= 20
+        && data.svgContent.size() <= 250000
+        && data.layerCount is int
+        && data.layerCount >= 1
+        && data.layerCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SupportInquiry
+    function isValidSupportInquiry(data) {
+      return data.keys().hasAll(['ownerId', 'senderName', 'senderEmail', 'topic', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'senderName', 'senderEmail', 'topic', 'message', 'status', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.senderName is string
+        && data.senderName.size() >= 2
+        && data.senderName.size() <= 80
+        && data.senderEmail is string
+        && data.senderEmail.size() >= 5
+        && data.senderEmail.size() <= 120
+        && data.senderEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.topic is string
+        && data.topic in ['general', 'tournament-support', 'apk-release-alert', 'partnership']
+        && data.message is string
+        && data.message.size() >= 10
+        && data.message.size() <= 1500
+        && data.status is string
+        && data.status == 'submitted'
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwnerUid(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'notifyOnApkRelease', 'preferredFormat', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwnerUid(userId);
+    }
+
+    // Collection: /emblems/{emblemId}
+    match /emblems/{emblemId} {
+      allow get: if isSignedIn() && isValidId(emblemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(emblemId)
+        && isValidEmblemDesign(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(emblemId)
+        && isValidEmblemDesign(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'svgContent', 'layerCount', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(emblemId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection: /inquiries/{inquiryId} (contains PII: senderEmail)
+    match /inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(inquiryId)
+        && isValidSupportInquiry(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(inquiryId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

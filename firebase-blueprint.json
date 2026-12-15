@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated ZYQORIX player preferences and APK release notification settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "notifyOnApkRelease": {
+          "type": "boolean",
+          "description": "Whether the player opted in for Android APK release alerts."
+        },
+        "preferredFormat": {
+          "type": "string",
+          "description": "Preferred tournament format.",
+          "enum": ["solo", "duo", "squad"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "notifyOnApkRelease", "preferredFormat", "createdAt", "updatedAt"]
+    },
+    "EmblemDesign": {
+      "title": "EmblemDesign",
+      "description": "User-created editable layered SVG esports emblem or banner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this emblem.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the emblem design.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Design category.",
+          "enum": ["squad-crest", "tournament-banner", "player-badge", "custom"]
+        },
+        "svgContent": {
+          "type": "string",
+          "description": "Sanitized layered SVG document markup.",
+          "minLength": 20,
+          "maxLength": 250000
+        },
+        "layerCount": {
+          "type": "integer",
+          "description": "Number of top-level editable SVG layer groups."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": ["ownerId", "title", "category", "svgContent", "layerCount", "createdAt", "updatedAt"]
+    },
+    "SupportInquiry": {
+      "title": "SupportInquiry",
+      "description": "Validated contact inquiry or APK release alert submission tied to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated user submitting the inquiry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Name of the sender.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Contact email of the sender (PII).",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "description": "Inquiry topic.",
+          "enum": ["general", "tournament-support", "apk-release-alert", "partnership"]
+        },
+        "message": {
+          "type": "string",
+          "description": "Inquiry message body.",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "description": "Inquiry status.",
+          "enum": ["submitted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of inquiry submission."
+        }
+      },
+      "required": ["ownerId", "senderName", "senderEmail", "topic", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player preferences and APK release notification settings."
+    },
+    "/emblems/{emblemId}": {
+      "schema": { "$ref": "#/entities/EmblemDesign" },
+      "description": "User-saved layered SVG esports graphics."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/SupportInquiry" },
+      "description": "Owner-isolated contact inquiries and release alert requests."
+    }
+  }
+}

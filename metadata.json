@@ -1,0 +1,6 @@
+{
+  "name": "ZYQORIX — The Future of Esports",
+  "description": "Official 3D gaming technology and esports tournament platform website for ZYQORIX, featuring interactive 3D hardware showcase, Android APK download center, and layered squad emblem studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
